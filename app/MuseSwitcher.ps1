@@ -28,25 +28,213 @@ function HtmlColor([string]$hex) { [System.Drawing.ColorTranslator]::FromHtml($h
 $script:DataRoot    = if ($env:MUSE_DATA_ROOT) { $env:MUSE_DATA_ROOT } else { Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MuseSwitcher' }
 $script:ProfileRoot = Join-Path $script:DataRoot 'profiles'
 $script:DataFile    = Join-Path $script:DataRoot 'accounts.json'
-$script:SharedDir   = Join-Path $script:DataRoot '共享素材'
+$script:SharedDir   = Join-Path $script:DataRoot 'Shared'
+$script:NotesFile   = 'prompts.txt'
 $script:Accounts    = New-Object System.Collections.ArrayList
 $script:ChromePath  = ''
 $script:Rows        = @{}
 $script:MuseHome    = 'https://muse.ai/'
 $script:MuseLogin   = 'https://muse.ai/access'
 $script:ShowEmail   = $false
-$script:UiFont      = New-Object System.Drawing.Font('Microsoft YaHei UI', 9)
+
+# ------------------------------------------------------------
+# 多语言
+#   内置简体中文为基准；lang\<code>.json 里只写需要覆盖的条目，
+#   缺条目自动回落中文，不喜欢的翻译可以直接改 json。
+# ------------------------------------------------------------
+$script:AppDir = ''
+if ($PSScriptRoot) { $script:AppDir = $PSScriptRoot }
+elseif ($PSCommandPath) { $script:AppDir = Split-Path -Parent $PSCommandPath }
+elseif ($MyInvocation.MyCommand.Path) { $script:AppDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
+elseif ($env:MUSE_APP_DIR) { $script:AppDir = $env:MUSE_APP_DIR }
+$script:LangDir  = if ($script:AppDir) { Join-Path $script:AppDir 'lang' } else { '' }
+$script:Lang     = 'zh-CN'
+$script:Strings  = @{}
+
+$script:Langs = @(
+    @{ code = 'zh-CN'; label = '简体中文' },
+    @{ code = 'zh-TW'; label = '繁體中文' },
+    @{ code = 'en-US'; label = 'English' },
+    @{ code = 'ja-JP'; label = '日本語' }
+)
+
+$script:Base = @{
+    'app.title'          = 'Muse 账号切换器'
+
+    'btn.add'            = '+ 添加账号'
+    'btn.batch'          = '批量添加'
+    'btn.send'           = '互传'
+    'btn.eye.show'       = '显示邮箱'
+    'btn.eye.hide'       = '隐藏邮箱'
+
+    'head.sub'           = '每个账号独立登录，点「打开」切换'
+    'foot.count'         = '共 {0} 个账号'
+    'foot.hint'          = '登录一次就会记住；再点「打开」不会重复开窗，直接切到已开的那个'
+    'empty.text'         = "还没有账号`r`n点右上角「+ 添加账号」，填个名字，登录一次就记住了"
+
+    'card.open'          = '打开'
+    'card.switch'        = '切过去'
+    'card.never'         = '还没登录 · 点「打开」登录一次就好'
+    'card.lastused'      = '上次使用 {0} · 配置已保存'
+    'card.running'       = '运行中 · 再点「打开」会切到这个窗口'
+    'mail.none'          = '未填写邮箱'
+    'name.auto'          = '账号 {0}'
+
+    'menu.relogin'       = '重新登录（打开登录页）'
+    'menu.rename'        = '重命名'
+    'menu.folder'        = '打开配置文件夹'
+    'menu.shared'        = '打开共享素材库'
+    'menu.reset'         = '清空该账号登录数据'
+    'menu.delete'        = '删除账号'
+
+    'dlg.add.title'      = '添加账号'
+    'dlg.add.tip'        = '填个名字方便区分，邮箱可留空。'
+    'dlg.add.name'       = '账号名称'
+    'dlg.add.email'      = '邮箱（可留空）'
+    'dlg.add.ok'         = '保存并登录'
+
+    'dlg.batch.title'    = '批量添加'
+    'dlg.batch.tip'      = '每行一个账号，格式：名称,邮箱（邮箱可省略）'
+    'dlg.batch.hint'     = '只创建账号条目，不自动登录；之后逐个点「打开」登录。'
+    'dlg.batch.ok'       = '全部创建'
+
+    'dlg.set.title'      = '设置'
+    'dlg.set.chrome'     = 'Chrome 位置'
+    'dlg.set.browse'     = '浏览…'
+    'dlg.set.datadir'    = '数据目录：{0}'
+    'dlg.set.opendir'    = '打开数据目录'
+    'dlg.set.lang'       = '界面语言'
+    'dlg.set.filter'     = 'chrome.exe|chrome.exe|可执行文件|*.exe'
+    'dlg.set.ok'         = '保存'
+
+    'dlg.rename.title'   = '重命名'
+    'dlg.rename.prompt'  = '新的账号名称：'
+
+    'dlg.send.title'     = '互传 · 链接 / 提示词'
+    'dlg.send.tip'       = '粘贴链接（一行一个）会直接在选中账号里打开；纯文字按提示词处理，复制到剪贴板并存进素材库。'
+    'dlg.send.to'        = '发给哪些账号'
+    'dlg.send.all'       = '全选'
+    'dlg.send.none'      = '全不选'
+    'dlg.send.folder'    = '共享素材库'
+    'dlg.send.ok'        = '发出去'
+
+    'common.cancel'      = '取消'
+
+    'msg.busy'           = '这个账号的窗口还开着，先在 Chrome 里关掉再操作。'
+    'msg.reset.title'    = '清空登录数据'
+    'msg.reset.body'     = '会删掉这个账号保存的登录状态和浏览数据，之后需要重新登录。继续？'
+    'msg.del.title'      = '删除账号'
+    'msg.del.body'       = '确认删除账号「{0}」？配置数据会一起删除。'
+    'msg.nochrome'       = '没找到 Chrome，请在设置里手动指定 chrome.exe 的位置。'
+    'msg.openfail'       = '打开失败：{0}'
+
+    'msg.send.title'     = '互传'
+    'msg.send.opened'    = '已在 {0} 个账号里打开 {1} 条链接'
+    'msg.send.noselect'  = '没勾选账号，链接没发出去'
+    'msg.send.copied'    = '文字已复制到剪贴板，并追加到共享素材库的 {0}'
+}
+
+function Load-Strings {
+    $script:Strings = @{}
+    foreach ($k in $script:Base.Keys) { $script:Strings[$k] = $script:Base[$k] }
+    if ($script:Lang -and $script:Lang -ne 'zh-CN' -and $script:LangDir) {
+        $f = Join-Path $script:LangDir ($script:Lang + '.json')
+        if (Test-Path -LiteralPath $f) {
+            try {
+                $raw = [System.IO.File]::ReadAllText($f, [System.Text.Encoding]::UTF8)
+                $obj = $raw | ConvertFrom-Json
+                foreach ($p in $obj.PSObject.Properties) {
+                    if ($null -ne $p.Value) { $script:Strings[$p.Name] = [string]$p.Value }
+                }
+            } catch { }
+        }
+    }
+}
+
+function T {
+    param([string]$Key, $A1, $A2)
+    $s = $script:Strings[$Key]
+    if ($null -eq $s) { return $Key }
+    try {
+        if ($PSBoundParameters.ContainsKey('A2')) { return ($s -f $A1, $A2) }
+        if ($PSBoundParameters.ContainsKey('A1')) { return ($s -f $A1) }
+    } catch { }
+    return $s
+}
+
+function Map-Lang([string]$code) {
+    if (-not $code) { return '' }
+    $c = $code.ToLower()
+    if ($c -like 'zh-hant*' -or $c -like 'zh-tw*' -or $c -like 'zh-hk*' -or $c -like 'zh-mo*') { return 'zh-TW' }
+    if ($c -like 'zh*') { return 'zh-CN' }
+    if ($c -like 'ja*') { return 'ja-JP' }
+    if ($c -like 'en*') { return 'en-US' }
+    return ''
+}
+
+function Detect-Lang {
+    # 1) 用户配置里的界面语言（与当前进程 culture 无关，最可靠）
+    try {
+        $k = Get-ChildItem 'HKCU:\Control Panel\International\User Profile' -ErrorAction Stop | Select-Object -First 1
+        if ($k) {
+            $m = Map-Lang $k.PSChildName
+            if ($m) { return $m }
+        }
+    } catch { }
+    # 2) 系统安装语言
+    try {
+        $n = [string](Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\Language' -Name InstallLanguage -ErrorAction Stop).InstallLanguage
+        switch ($n) {
+            '0804' { return 'zh-CN' }
+            '0404' { return 'zh-TW' }
+            '0411' { return 'ja-JP' }
+            '0409' { return 'en-US' }
+        }
+    } catch { }
+    # 3) 进程 UI culture 兜底
+    $m = ''
+    try { $m = Map-Lang ([System.Globalization.CultureInfo]::CurrentUICulture.Name) } catch { }
+    if ($m) { return $m }
+    return 'en-US'
+}
+
+function Pick-FontName {
+    $pref = @()
+    if ($script:Lang -eq 'ja-JP') { $pref += @('Yu Gothic UI', 'Meiryo UI', 'MS UI Gothic') }
+    if ($script:Lang -eq 'zh-TW') { $pref += @('Microsoft JhengHei UI', 'Microsoft JhengHei') }
+    $pref += @('Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', 'Tahoma')
+    $avail = @()
+    try { $avail = @([System.Drawing.FontFamily]::Families | ForEach-Object { $_.Name }) } catch { }
+    foreach ($n in $pref) { if ($avail -contains $n) { return $n } }
+    return 'Segoe UI'
+}
+
+$script:FontName = 'Microsoft YaHei UI'
+$script:UiFont   = New-Object System.Drawing.Font('Microsoft YaHei UI', 9)
+
+Load-Strings
 
 New-Item -ItemType Directory -Force -Path $script:ProfileRoot | Out-Null
+
+# 旧版本把共享素材库叫「共享素材」，改名时顺手迁移，避免素材“消失”
+$legacyShared = Join-Path $script:DataRoot '共享素材'
+if (-not (Test-Path -LiteralPath $script:SharedDir) -and (Test-Path -LiteralPath $legacyShared)) {
+    try { Move-Item -LiteralPath $legacyShared -Destination $script:SharedDir -Force } catch { }
+}
+$legacyNotes = Join-Path $script:SharedDir '提示词记录.txt'
+if ((Test-Path -LiteralPath $legacyNotes) -and -not (Test-Path -LiteralPath (Join-Path $script:SharedDir $script:NotesFile))) {
+    try { Move-Item -LiteralPath $legacyNotes -Destination (Join-Path $script:SharedDir $script:NotesFile) -Force } catch { }
+}
 
 # ------------------------------------------------------------
 # 数据读写
 # ------------------------------------------------------------
 function Save-State {
     $obj = [pscustomobject]@{
-        version    = 1
+        version    = 2
         chromePath = $script:ChromePath
         showEmail  = [bool]$script:ShowEmail
+        lang       = [string]$script:Lang
         accounts   = @($script:Accounts)
     }
     try {
@@ -59,12 +247,14 @@ function Load-State {
     $script:Accounts = New-Object System.Collections.ArrayList
     $script:ChromePath = ''
     $script:ShowEmail = $false
+    $script:Lang = ''
     if (Test-Path -LiteralPath $script:DataFile) {
         try {
             $raw = [System.IO.File]::ReadAllText($script:DataFile, [System.Text.Encoding]::UTF8)
             $obj = $raw | ConvertFrom-Json
             if ($obj.PSObject.Properties.Name -contains 'chromePath') { $script:ChromePath = [string]$obj.chromePath }
             if ($obj.PSObject.Properties.Name -contains 'showEmail') { $script:ShowEmail = [bool]$obj.showEmail }
+            if ($obj.PSObject.Properties.Name -contains 'lang') { $script:Lang = [string]$obj.lang }
             foreach ($a in @($obj.accounts)) {
                 if ($null -eq $a) { continue }
                 if (-not ($a.PSObject.Properties.Name -contains 'id')) { continue }
@@ -78,7 +268,16 @@ function Load-State {
             }
         } catch { }
     }
+    if (-not $script:Lang) { $script:Lang = Detect-Lang; $script:LangFromState = $false } else { $script:LangFromState = $true }
 }
+
+# 语言与字体要在建窗之前定下来（控件尺寸、字体都依赖它）
+Load-State
+Load-Strings
+$script:FontName = Pick-FontName
+$script:UiFont = New-Object System.Drawing.Font($script:FontName, 9)
+# 第一次自动识别出的语言也存下来，之后不再反复猜
+if (-not $script:LangFromState -and (Test-Path -LiteralPath $script:DataFile)) { Save-State }
 
 # ------------------------------------------------------------
 # Chrome 定位
@@ -257,7 +456,7 @@ function Open-UrlsInAccount($acct, [string[]]$urls) {
 
 function Open-Account($acct, [switch]$Login) {
     if (-not (Ensure-Chrome)) {
-        [System.Windows.Forms.MessageBox]::Show("没找到 Chrome，请在设置里手动指定 chrome.exe 的位置。", 'Muse 账号切换器') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T 'msg.nochrome'), (T 'app.title')) | Out-Null
         Show-Settings
         if (-not (Ensure-Chrome)) { return }
     }
@@ -276,7 +475,7 @@ function Open-Account($acct, [switch]$Login) {
     try {
         Start-Process -FilePath $script:ChromePath -ArgumentList $argLine | Out-Null
     } catch {
-        [System.Windows.Forms.MessageBox]::Show(("打开失败：{0}" -f $_.Exception.Message), 'Muse 账号切换器') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show((T 'msg.openfail' $_.Exception.Message), (T 'app.title')) | Out-Null
         return
     }
     $acct.lastUsed = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
@@ -289,7 +488,7 @@ function Open-Account($acct, [switch]$Login) {
 # 主窗体
 # ------------------------------------------------------------
 $form = New-Object System.Windows.Forms.Form
-$form.Text = 'Muse 账号切换器'
+$form.Text = (T 'app.title')
 $form.ClientSize = New-Object System.Drawing.Size(920, 660)
 $form.MinimumSize = New-Object System.Drawing.Size(880, 560)
 $form.StartPosition = 'CenterScreen'
@@ -322,15 +521,15 @@ $header.add_Paint({
 $form.Controls.Add($header)
 
 $lblTitle = New-Object System.Windows.Forms.Label
-$lblTitle.Text = 'Muse 账号切换器'
-$lblTitle.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 14, [System.Drawing.FontStyle]::Bold)
+$lblTitle.Text = (T 'app.title')
+$lblTitle.Font = New-Object System.Drawing.Font($script:FontName, 14, [System.Drawing.FontStyle]::Bold)
 $lblTitle.ForeColor = (HtmlColor $script:Palette.TXT)
 $lblTitle.AutoSize = $true
 $lblTitle.Location = New-Object System.Drawing.Point(24, 18)
 $header.Controls.Add($lblTitle)
 
 $lblSub = New-Object System.Windows.Forms.Label
-$lblSub.Text = '每个账号独立登录，点「打开」切换'
+$lblSub.Text = (T 'head.sub')
 $lblSub.ForeColor = (HtmlColor $script:Palette.SUB)
 $lblSub.AutoSize = $true
 $lblSub.Location = New-Object System.Drawing.Point(26, 50)
@@ -353,10 +552,10 @@ function New-HeaderButton([string]$text, [int]$x, [int]$w, [bool]$primary) {
     return $b
 }
 
-$btnAdd = New-HeaderButton '+ 添加账号' 400 112 $true
-$btnBatch = New-HeaderButton '批量添加' 520 100 $false
-$btnSend = New-HeaderButton '互传' 628 80 $false
-$btnEye = New-HeaderButton '显示邮箱' 716 100 $false
+$btnAdd = New-HeaderButton (T 'btn.add') 400 112 $true
+$btnBatch = New-HeaderButton (T 'btn.batch') 520 100 $false
+$btnSend = New-HeaderButton (T 'btn.send') 628 80 $false
+$btnEye = New-HeaderButton (T 'btn.eye.show') 716 100 $false
 $btnGear = New-HeaderButton '⚙' 824 40 $false
 
 # 底部状态条
@@ -378,7 +577,7 @@ $lblCount.Location = New-Object System.Drawing.Point(24, 11)
 $footer.Controls.Add($lblCount)
 
 $lblHint = New-Object System.Windows.Forms.Label
-$lblHint.Text = '登录一次就会记住；再点「打开」不会重复开窗，直接切到已开的那个'
+$lblHint.Text = (T 'foot.hint')
 $lblHint.ForeColor = (HtmlColor $script:Palette.SUB)
 $lblHint.AutoSize = $true
 $lblHint.Location = New-Object System.Drawing.Point(210, 11)
@@ -386,20 +585,46 @@ $footer.Controls.Add($lblHint)
 
 $script:Empty = New-Object System.Windows.Forms.Label
 $script:Empty.TextAlign = 'MiddleCenter'
-$script:Empty.Text = "还没有账号`r`n点右上角「+ 添加账号」，填个名字，登录一次就记住了"
+$script:Empty.Text = (T 'empty.text')
 $script:Empty.ForeColor = (HtmlColor $script:Palette.SUB)
 $script:Empty.Size = New-Object System.Drawing.Size(700, 220)
 $script:Empty.Visible = $false
 $script:List.Controls.Add($script:Empty)
 
+function Fit-HeaderButtons {
+    # 按当前语言文字实际宽度撑按钮，英文/日文比中文长，写死宽度会被切字
+    $specs = @(
+        @{ b = $btnAdd; min = 112 },
+        @{ b = $btnBatch; min = 100 },
+        @{ b = $btnSend; min = 80 },
+        @{ b = $btnEye; min = 100 }
+    )
+    foreach ($s in $specs) {
+        $b = $s.b
+        $w = $s.min
+        try {
+            $m = [System.Windows.Forms.TextRenderer]::MeasureText([string]$b.Text, $script:UiFont)
+            $w = [math]::Max($s.min, ($m.Width + 30))
+        } catch { }
+        $b.Width = $w
+    }
+}
+
 function Resize-Layout {
+    Fit-HeaderButtons
     $c = $form.ClientSize
     $header.Width = $c.Width
-    $btnGear.Location = New-Object System.Drawing.Point(($c.Width - 60), 24)
-    $btnEye.Location = New-Object System.Drawing.Point(($c.Width - 170), 24)
-    $btnSend.Location = New-Object System.Drawing.Point(($c.Width - 258), 24)
-    $btnBatch.Location = New-Object System.Drawing.Point(($c.Width - 366), 24)
-    $btnAdd.Location = New-Object System.Drawing.Point(($c.Width - 486), 24)
+    $gap = 10
+    $x = $c.Width - 60
+    $btnGear.Location = New-Object System.Drawing.Point($x, 24)
+    $x = $x - $gap - $btnEye.Width
+    $btnEye.Location = New-Object System.Drawing.Point($x, 24)
+    $x = $x - $gap - $btnSend.Width
+    $btnSend.Location = New-Object System.Drawing.Point($x, 24)
+    $x = $x - $gap - $btnBatch.Width
+    $btnBatch.Location = New-Object System.Drawing.Point($x, 24)
+    $x = $x - $gap - $btnAdd.Width
+    $btnAdd.Location = New-Object System.Drawing.Point($x, 24)
 
     $footer.Location = New-Object System.Drawing.Point(0, ($c.Height - 38))
     $footer.Width = $c.Width
@@ -450,25 +675,25 @@ function Update-RunningState {
         if (-not $acct) { continue }
         $dir = (Get-AccountDir $acct).ToLower()
         if ($sessions.ContainsKey($dir)) {
-            $row.Status.Text = '运行中 · 再点「打开」会切到这个窗口'
+            $row.Status.Text = (T 'card.running')
             $row.Status.ForeColor = (HtmlColor $script:Palette.OK)
-            $row.Open.Text = '切过去'
+            $row.Open.Text = (T 'card.switch')
         } else {
             if ($acct.lastUsed) {
                 $t = $acct.lastUsed
                 try { $t = ([datetime]$acct.lastUsed).ToString('MM-dd HH:mm') } catch { }
-                $row.Status.Text = ('上次使用 {0} · 配置已保存' -f $t)
+                $row.Status.Text = (T 'card.lastused' $t)
             } else {
-                $row.Status.Text = '还没登录 · 点「打开」登录一次就好'
+                $row.Status.Text = (T 'card.never')
             }
             $row.Status.ForeColor = (HtmlColor $script:Palette.SUB)
-            $row.Open.Text = '打开'
+            $row.Open.Text = (T 'card.open')
         }
     }
 }
 
 function Update-EyeLabel {
-    if ($script:ShowEmail) { $btnEye.Text = '隐藏邮箱' } else { $btnEye.Text = '显示邮箱' }
+    if ($script:ShowEmail) { $btnEye.Text = (T 'btn.eye.hide') } else { $btnEye.Text = (T 'btn.eye.show') }
 }
 
 function Refresh-Cards {
@@ -479,13 +704,13 @@ function Refresh-Cards {
     $script:Empty.Visible = ($script:Accounts.Count -eq 0)
     $script:Empty.Width = [math]::Max(320, ($script:List.ClientSize.Width - 44))
     foreach ($acct in $script:Accounts) { New-AccountCard $acct | Out-Null }
-    $lblCount.Text = ('共 {0} 个账号' -f $script:Accounts.Count)
+    $lblCount.Text = (T 'foot.count' $script:Accounts.Count)
     Update-RunningState
 }
 
 function Mask-Email([string]$mail) {
     $mail = $mail.Trim()
-    if (-not $mail) { return '未填写邮箱' }
+    if (-not $mail) { return (T 'mail.none') }
     $at = $mail.IndexOf('@')
     if ($at -lt 1) { return '***' }
     $local = $mail.Substring(0, $at)
@@ -536,7 +761,7 @@ function New-AccountCard($acct) {
         $sf = New-Object System.Drawing.StringFormat
         $sf.Alignment = 'Center'
         $sf.LineAlignment = 'Center'
-        $fnt = New-Object System.Drawing.Font('Microsoft YaHei UI', 14, [System.Drawing.FontStyle]::Bold)
+        $fnt = New-Object System.Drawing.Font($script:FontName, 14, [System.Drawing.FontStyle]::Bold)
         $tb = New-Object System.Drawing.SolidBrush((HtmlColor '#5B6472'))
         $rc = New-Object System.Drawing.RectangleF(20, 26, 44, 44)
         $g.DrawString($initial, $fnt, $tb, $rc, $sf)
@@ -549,7 +774,7 @@ function New-AccountCard($acct) {
     $lblName = New-Object System.Windows.Forms.Label
     $lblName.Name = 'lblName'
     $lblName.Text = [string]$acct.name
-    $lblName.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 11, [System.Drawing.FontStyle]::Bold)
+    $lblName.Font = New-Object System.Drawing.Font($script:FontName, 11, [System.Drawing.FontStyle]::Bold)
     $lblName.ForeColor = (HtmlColor $script:Palette.TXT)
     $lblName.AutoSize = $false
     $lblName.AutoEllipsis = $true
@@ -562,7 +787,7 @@ function New-AccountCard($acct) {
     $lblMail.Name = 'lblMail'
     $mailTxt = [string]$acct.email
     if (-not $mailTxt) {
-        $lblMail.Text = '未填写邮箱'
+        $lblMail.Text = (T 'mail.none')
     } elseif ($script:ShowEmail) {
         $lblMail.Text = $mailTxt
     } else {
@@ -579,7 +804,7 @@ function New-AccountCard($acct) {
     $lblStatus = New-Object System.Windows.Forms.Label
     $lblStatus.Name = 'lblStatus'
     $lblStatus.Text = ''
-    $lblStatus.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 8.5)
+    $lblStatus.Font = New-Object System.Drawing.Font($script:FontName, 8.5)
     $lblStatus.ForeColor = (HtmlColor $script:Palette.SUB)
     $lblStatus.AutoSize = $false
     $lblStatus.AutoEllipsis = $true
@@ -590,7 +815,7 @@ function New-AccountCard($acct) {
 
     $btnOpen = New-Object System.Windows.Forms.Button
     $btnOpen.Name = 'btnOpen'
-    $btnOpen.Text = '打开'
+    $btnOpen.Text = (T 'card.open')
     $btnOpen.Size = New-Object System.Drawing.Size(94, 36)
     $btnOpen.FlatStyle = 'Flat'
     $btnOpen.UseVisualStyleBackColor = $false
@@ -613,19 +838,19 @@ function New-AccountCard($acct) {
     $btnMore.FlatAppearance.MouseOverBackColor = (HtmlColor '#F2F4F8')
     $btnMore.BackColor = (HtmlColor $script:Palette.CARD)
     $btnMore.ForeColor = (HtmlColor '#6B7480')
-    $btnMore.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 12, [System.Drawing.FontStyle]::Bold)
+    $btnMore.Font = New-Object System.Drawing.Font($script:FontName, 12, [System.Drawing.FontStyle]::Bold)
     $btnMore.Cursor = 'Hand'
     $btnMore.Tag = $acct.id
     $card.Controls.Add($btnMore)
 
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
-    $itemLogin = $menu.Items.Add('重新登录（打开登录页）')
-    $itemRename = $menu.Items.Add('重命名')
-    $itemFolder = $menu.Items.Add('打开配置文件夹')
-    $itemShared = $menu.Items.Add('打开共享素材库')
-    $itemReset = $menu.Items.Add('清空该账号登录数据')
+    $itemLogin = $menu.Items.Add((T 'menu.relogin'))
+    $itemRename = $menu.Items.Add((T 'menu.rename'))
+    $itemFolder = $menu.Items.Add((T 'menu.folder'))
+    $itemShared = $menu.Items.Add((T 'menu.shared'))
+    $itemReset = $menu.Items.Add((T 'menu.reset'))
     $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null
-    $itemDel = $menu.Items.Add('删除账号')
+    $itemDel = $menu.Items.Add((T 'menu.delete'))
     foreach ($it in @($itemLogin, $itemRename, $itemFolder, $itemReset, $itemDel)) { $it.Tag = $acct.id }
     $itemShared.Name = 'itemShared'
     $btnMore.ContextMenuStrip = $menu
@@ -654,7 +879,7 @@ function New-AccountCard($acct) {
         param($sender, $e)
         $a = $script:Accounts | Where-Object { $_.id -eq $sender.Tag } | Select-Object -First 1
         if (-not $a) { return }
-        $new = [Microsoft.VisualBasic.Interaction]::InputBox('新的账号名称：', '重命名', $a.name)
+        $new = [Microsoft.VisualBasic.Interaction]::InputBox((T 'dlg.rename.prompt'), (T 'dlg.rename.title'), $a.name)
         if ($new -and $new.Trim()) {
             $a.name = $new.Trim()
             Save-State
@@ -674,10 +899,10 @@ function New-AccountCard($acct) {
         $a = $script:Accounts | Where-Object { $_.id -eq $sender.Tag } | Select-Object -First 1
         if (-not $a) { return }
         if (Test-AccountRunning $a) {
-            [System.Windows.Forms.MessageBox]::Show('这个账号的窗口还开着，先在 Chrome 里关掉再操作。', 'Muse 账号切换器') | Out-Null
+            [System.Windows.Forms.MessageBox]::Show((T 'msg.busy'), (T 'app.title')) | Out-Null
             return
         }
-        $r = [System.Windows.Forms.MessageBox]::Show('会删掉这个账号保存的登录状态和浏览数据，之后需要重新登录。继续？', '清空登录数据', 'YesNo', 'Question')
+        $r = [System.Windows.Forms.MessageBox]::Show((T 'msg.reset.body'), (T 'msg.reset.title'), 'YesNo', 'Question')
         if ($r -ne 'Yes') { return }
         $d = Get-AccountDir $a
         if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
@@ -691,10 +916,10 @@ function New-AccountCard($acct) {
         $a = $script:Accounts | Where-Object { $_.id -eq $sender.Tag } | Select-Object -First 1
         if (-not $a) { return }
         if (Test-AccountRunning $a) {
-            [System.Windows.Forms.MessageBox]::Show('这个账号的窗口还开着，先在 Chrome 里关掉再删除。', 'Muse 账号切换器') | Out-Null
+            [System.Windows.Forms.MessageBox]::Show((T 'msg.busy'), (T 'app.title')) | Out-Null
             return
         }
-        $r = [System.Windows.Forms.MessageBox]::Show(("确认删除账号「{0}」？配置数据会一起删除。" -f $a.name), '删除账号', 'YesNo', 'Question')
+        $r = [System.Windows.Forms.MessageBox]::Show((T 'msg.del.body' $a.name), (T 'msg.del.title'), 'YesNo', 'Question')
         if ($r -ne 'Yes') { return }
         $d = Get-AccountDir $a
         if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
@@ -744,16 +969,16 @@ function Add-AccountRecord([string]$name, [string]$email) {
 }
 
 function Show-AddDialog {
-    $d = New-Dialog '添加账号' 420 252
+    $d = New-Dialog (T 'dlg.add.title') 420 252
     $tip = New-Object System.Windows.Forms.Label
-    $tip.Text = '填个名字方便区分，邮箱可留空。'
+    $tip.Text = (T 'dlg.add.tip')
     $tip.ForeColor = (HtmlColor $script:Palette.SUB)
     $tip.Location = New-Object System.Drawing.Point(24, 16)
     $tip.Size = New-Object System.Drawing.Size(372, 22)
     $d.Controls.Add($tip)
 
     $l1 = New-Object System.Windows.Forms.Label
-    $l1.Text = '账号名称'
+    $l1.Text = (T 'dlg.add.name')
     $l1.Location = New-Object System.Drawing.Point(24, 52)
     $l1.AutoSize = $true
     $d.Controls.Add($l1)
@@ -764,7 +989,7 @@ function Show-AddDialog {
     $d.Controls.Add($t1)
 
     $l2 = New-Object System.Windows.Forms.Label
-    $l2.Text = '邮箱（可留空）'
+    $l2.Text = (T 'dlg.add.email')
     $l2.Location = New-Object System.Drawing.Point(24, 112)
     $l2.AutoSize = $true
     $d.Controls.Add($l2)
@@ -775,7 +1000,7 @@ function Show-AddDialog {
     $d.Controls.Add($t2)
 
     $ok = New-Object System.Windows.Forms.Button
-    $ok.Text = '保存并登录'
+    $ok.Text = (T 'dlg.add.ok')
     $ok.Size = New-Object System.Drawing.Size(116, 34)
     $ok.Location = New-Object System.Drawing.Point(280, 196)
     $ok.FlatStyle = 'Flat'
@@ -788,7 +1013,7 @@ function Show-AddDialog {
     $d.Controls.Add($ok)
 
     $cancel = New-Object System.Windows.Forms.Button
-    $cancel.Text = '取消'
+    $cancel.Text = (T 'common.cancel')
     $cancel.Size = New-Object System.Drawing.Size(96, 34)
     $cancel.Location = New-Object System.Drawing.Point(176, 196)
     $cancel.FlatStyle = 'Flat'
@@ -800,16 +1025,16 @@ function Show-AddDialog {
 
     if ($d.ShowDialog($form) -eq 'OK') {
         $name = $t1.Text.Trim()
-        if (-not $name) { $name = '账号 ' + ($script:Accounts.Count + 1) }
+        if (-not $name) { $name = (T 'name.auto' ($script:Accounts.Count + 1)) }
         return @{ name = $name; email = $t2.Text.Trim() }
     }
     return $null
 }
 
 function Show-BatchDialog {
-    $d = New-Dialog '批量添加' 470 400
+    $d = New-Dialog (T 'dlg.batch.title') 470 400
     $tip = New-Object System.Windows.Forms.Label
-    $tip.Text = "每行一个账号，格式：名称,邮箱（邮箱可省略）"
+    $tip.Text = (T 'dlg.batch.tip')
     $tip.ForeColor = (HtmlColor $script:Palette.SUB)
     $tip.Location = New-Object System.Drawing.Point(22, 14)
     $tip.Size = New-Object System.Drawing.Size(426, 22)
@@ -824,14 +1049,14 @@ function Show-BatchDialog {
     $d.Controls.Add($tb)
 
     $hint = New-Object System.Windows.Forms.Label
-    $hint.Text = '只创建账号条目，不自动登录；之后逐个点「打开」登录。'
+    $hint.Text = (T 'dlg.batch.hint')
     $hint.ForeColor = (HtmlColor $script:Palette.SUB)
     $hint.Location = New-Object System.Drawing.Point(22, 314)
     $hint.Size = New-Object System.Drawing.Size(426, 20)
     $d.Controls.Add($hint)
 
     $ok = New-Object System.Windows.Forms.Button
-    $ok.Text = '全部创建'
+    $ok.Text = (T 'dlg.batch.ok')
     $ok.Size = New-Object System.Drawing.Size(112, 34)
     $ok.Location = New-Object System.Drawing.Point(336, 344)
     $ok.FlatStyle = 'Flat'
@@ -844,7 +1069,7 @@ function Show-BatchDialog {
     $d.Controls.Add($ok)
 
     $cancel = New-Object System.Windows.Forms.Button
-    $cancel.Text = '取消'
+    $cancel.Text = (T 'common.cancel')
     $cancel.Size = New-Object System.Drawing.Size(96, 34)
     $cancel.Location = New-Object System.Drawing.Point(228, 344)
     $cancel.FlatStyle = 'Flat'
@@ -858,9 +1083,9 @@ function Show-BatchDialog {
 }
 
 function Show-Settings {
-    $d = New-Dialog '设置' 540 226
+    $d = New-Dialog (T 'dlg.set.title') 560 306
     $l = New-Object System.Windows.Forms.Label
-    $l.Text = 'Chrome 位置'
+    $l.Text = (T 'dlg.set.chrome')
     $l.Location = New-Object System.Drawing.Point(22, 18)
     $l.AutoSize = $true
     $d.Controls.Add($l)
@@ -868,42 +1093,69 @@ function Show-Settings {
     $tb = New-Object System.Windows.Forms.TextBox
     $tb.Text = $script:ChromePath
     $tb.Location = New-Object System.Drawing.Point(22, 42)
-    $tb.Size = New-Object System.Drawing.Size(380, 26)
+    $tb.Size = New-Object System.Drawing.Size(392, 26)
     $d.Controls.Add($tb)
 
     $browse = New-Object System.Windows.Forms.Button
-    $browse.Text = '浏览…'
+    $browse.Text = (T 'dlg.set.browse')
     $browse.Size = New-Object System.Drawing.Size(96, 28)
-    $browse.Location = New-Object System.Drawing.Point(412, 41)
+    $browse.Location = New-Object System.Drawing.Point(428, 41)
     $browse.FlatStyle = 'Flat'
     $d.Controls.Add($browse)
     $browse.add_Click({
         param($sender, $e)
         $ofd = New-Object System.Windows.Forms.OpenFileDialog
-        $ofd.Filter = 'chrome.exe|chrome.exe|可执行文件|*.exe'
+        $ofd.Filter = (T 'dlg.set.filter')
         if ($ofd.ShowDialog() -eq 'OK') { $sender.Parent.Controls['tbChrome'].Text = $ofd.FileName }
     })
     $tb.Name = 'tbChrome'
 
     $info = New-Object System.Windows.Forms.Label
-    $info.Text = ('数据目录：' + $script:DataRoot)
+    $info.Text = (T 'dlg.set.datadir' $script:DataRoot)
     $info.ForeColor = (HtmlColor $script:Palette.SUB)
     $info.Location = New-Object System.Drawing.Point(22, 82)
-    $info.Size = New-Object System.Drawing.Size(490, 20)
+    $info.Size = New-Object System.Drawing.Size(510, 20)
     $d.Controls.Add($info)
 
     $openDir = New-Object System.Windows.Forms.Button
-    $openDir.Text = '打开数据目录'
-    $openDir.Size = New-Object System.Drawing.Size(112, 30)
-    $openDir.Location = New-Object System.Drawing.Point(22, 108)
+    $openDir.Text = (T 'dlg.set.opendir')
+    $openDir.Size = New-Object System.Drawing.Size(122, 30)
+    $openDir.Location = New-Object System.Drawing.Point(22, 106)
     $openDir.FlatStyle = 'Flat'
     $d.Controls.Add($openDir)
     $openDir.add_Click({ param($sender, $e) Start-Process explorer.exe -ArgumentList ('"{0}"' -f $script:DataRoot) })
 
+    # 界面语言
+    $sep = New-Object System.Windows.Forms.Label
+    $sep.Location = New-Object System.Drawing.Point(22, 150)
+    $sep.Size = New-Object System.Drawing.Size(510, 1)
+    $sep.BackColor = (HtmlColor $script:Palette.LINE)
+    $d.Controls.Add($sep)
+
+    $lLang = New-Object System.Windows.Forms.Label
+    $lLang.Text = (T 'dlg.set.lang')
+    $lLang.Location = New-Object System.Drawing.Point(22, 164)
+    $lLang.AutoSize = $true
+    $d.Controls.Add($lLang)
+
+    $cb = New-Object System.Windows.Forms.ComboBox
+    $cb.Name = 'cbLang'
+    $cb.DropDownStyle = 'DropDownList'
+    $cb.Location = New-Object System.Drawing.Point(22, 186)
+    $cb.Size = New-Object System.Drawing.Size(200, 26)
+    $cb.Font = $script:UiFont
+    $idx = 0
+    for ($i = 0; $i -lt $script:Langs.Count; $i++) {
+        [void]$cb.Items.Add($script:Langs[$i].label)
+        if ($script:Langs[$i].code -eq $script:Lang) { $idx = $i }
+    }
+    $cb.SelectedIndex = $idx
+    $d.Controls.Add($cb)
+
     $ok = New-Object System.Windows.Forms.Button
-    $ok.Text = '保存'
+    $ok.Text = (T 'dlg.set.ok')
     $ok.Size = New-Object System.Drawing.Size(96, 32)
-    $ok.Location = New-Object System.Drawing.Point(412, 172)
+    $ok.Location = New-Object System.Drawing.Point(428, 254)
     $ok.FlatStyle = 'Flat'
     $ok.UseVisualStyleBackColor = $false
     $ok.FlatAppearance.BorderSize = 0
@@ -915,8 +1167,36 @@ function Show-Settings {
 
     if ($d.ShowDialog($form) -eq 'OK') {
         $script:ChromePath = $tb.Text.Trim()
-        Save-State
+        $newLang = $script:Lang
+        if ($cb.SelectedIndex -ge 0 -and $cb.SelectedIndex -lt $script:Langs.Count) {
+            $newLang = $script:Langs[$cb.SelectedIndex].code
+        }
+        if ($newLang -ne $script:Lang) {
+            $script:Lang = $newLang
+            Load-Strings
+            Save-State
+            Apply-Language
+        } else {
+            Save-State
+        }
     }
+}
+
+# 语言切换后把已有界面文字换掉，不用重启
+function Apply-Language {
+    $form.Text = (T 'app.title')
+    $lblTitle.Text = (T 'app.title')
+    $lblSub.Text = (T 'head.sub')
+    $btnAdd.Text = (T 'btn.add')
+    $btnBatch.Text = (T 'btn.batch')
+    $btnSend.Text = (T 'btn.send')
+    $btnGear.Text = '⚙'
+    $lblHint.Text = (T 'foot.hint')
+    $script:Empty.Text = (T 'empty.text')
+    Update-EyeLabel
+    if ($script:Accounts.Count -eq 0) { $script:Empty.Visible = $true }
+    Resize-Layout
+    Refresh-Cards
 }
 
 # ------------------------------------------------------------
@@ -930,32 +1210,32 @@ function Open-SharedDir {
 function Add-SharedNote([string]$txt) {
     try {
         New-Item -ItemType Directory -Force -Path $script:SharedDir | Out-Null
-        $f = Join-Path $script:SharedDir '提示词记录.txt'
+        $f = Join-Path $script:SharedDir $script:NotesFile
         $line = ('[{0}] {1}' -f (Get-Date).ToString('MM-dd HH:mm'), ($txt -replace "`r?`n", ' / '))
         Add-Content -LiteralPath $f -Value $line -Encoding UTF8
     } catch { }
 }
 
 function Show-SendDialog {
-    $d = New-Dialog '互传 · 链接 / 提示词' 640 580
+    $d = New-Dialog (T 'dlg.send.title') 640 580
 
     $tip = New-Object System.Windows.Forms.Label
-    $tip.Text = "粘贴链接（一行一个）会直接在选中账号里打开；纯文字按提示词处理，复制到剪贴板并存进素材库。"
+    $tip.Text = (T 'dlg.send.tip')
     $tip.ForeColor = (HtmlColor $script:Palette.SUB)
-    $tip.Location = New-Object System.Drawing.Point(22, 14)
-    $tip.Size = New-Object System.Drawing.Size(590, 40)
+    $tip.Location = New-Object System.Drawing.Point(22, 12)
+    $tip.Size = New-Object System.Drawing.Size(590, 44)
     $d.Controls.Add($tip)
 
     $tb = New-Object System.Windows.Forms.TextBox
     $tb.Multiline = $true
     $tb.ScrollBars = 'Vertical'
-    $tb.Location = New-Object System.Drawing.Point(22, 56)
-    $tb.Size = New-Object System.Drawing.Size(596, 132)
-    $tb.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 9.5)
+    $tb.Location = New-Object System.Drawing.Point(22, 58)
+    $tb.Size = New-Object System.Drawing.Size(596, 130)
+    $tb.Font = New-Object System.Drawing.Font($script:FontName, 9.5)
     $d.Controls.Add($tb)
 
     $lblTo = New-Object System.Windows.Forms.Label
-    $lblTo.Text = '发给哪些账号'
+    $lblTo.Text = (T 'dlg.send.to')
     $lblTo.ForeColor = (HtmlColor $script:Palette.SUB)
     $lblTo.Location = New-Object System.Drawing.Point(22, 198)
     $lblTo.AutoSize = $true
@@ -967,20 +1247,20 @@ function Show-SendDialog {
     $list.Size = New-Object System.Drawing.Size(490, 210)
     $list.CheckOnClick = $true
     $list.BorderStyle = 'FixedSingle'
-    $list.Font = New-Object System.Drawing.Font('Microsoft YaHei UI', 9.5)
+    $list.Font = New-Object System.Drawing.Font($script:FontName, 9.5)
     $d.Controls.Add($list)
 
     $ids = New-Object System.Collections.ArrayList
     foreach ($a in $script:Accounts) {
         $mask = Mask-Email ([string]$a.email)
         $label = [string]$a.name
-        if ($mask -and $mask -ne '未填写邮箱') { $label = $label + '   ·   ' + $mask }
+        if ($mask -and $mask -ne (T 'mail.none')) { $label = $label + '   ·   ' + $mask }
         [void]$ids.Add($a.id)
         [void]$list.Items.Add($label, $true)
     }
 
     $btnAll = New-Object System.Windows.Forms.Button
-    $btnAll.Text = '全选'
+    $btnAll.Text = (T 'dlg.send.all')
     $btnAll.Size = New-Object System.Drawing.Size(96, 32)
     $btnAll.Location = New-Object System.Drawing.Point(522, 220)
     $btnAll.FlatStyle = 'Flat'
@@ -992,7 +1272,7 @@ function Show-SendDialog {
     })
 
     $btnNone = New-Object System.Windows.Forms.Button
-    $btnNone.Text = '全不选'
+    $btnNone.Text = (T 'dlg.send.none')
     $btnNone.Size = New-Object System.Drawing.Size(96, 32)
     $btnNone.Location = New-Object System.Drawing.Point(522, 258)
     $btnNone.FlatStyle = 'Flat'
@@ -1004,7 +1284,7 @@ function Show-SendDialog {
     })
 
     $btnDir = New-Object System.Windows.Forms.Button
-    $btnDir.Text = '共享素材库'
+    $btnDir.Text = (T 'dlg.send.folder')
     $btnDir.Size = New-Object System.Drawing.Size(96, 32)
     $btnDir.Location = New-Object System.Drawing.Point(522, 300)
     $btnDir.FlatStyle = 'Flat'
@@ -1012,7 +1292,7 @@ function Show-SendDialog {
     $btnDir.add_Click({ param($sender, $e) Open-SharedDir })
 
     $ok = New-Object System.Windows.Forms.Button
-    $ok.Text = '发出去'
+    $ok.Text = (T 'dlg.send.ok')
     $ok.Size = New-Object System.Drawing.Size(110, 36)
     $ok.Location = New-Object System.Drawing.Point(416, 452)
     $ok.FlatStyle = 'Flat'
@@ -1025,7 +1305,7 @@ function Show-SendDialog {
     $d.Controls.Add($ok)
 
     $cancel = New-Object System.Windows.Forms.Button
-    $cancel.Text = '取消'
+    $cancel.Text = (T 'common.cancel')
     $cancel.Size = New-Object System.Drawing.Size(90, 36)
     $cancel.Location = New-Object System.Drawing.Point(532, 452)
     $cancel.FlatStyle = 'Flat'
@@ -1123,10 +1403,10 @@ $btnSend.add_Click({
     }
 
     $msg = @()
-    if ($opened -gt 0) { $msg += ('已在 {0} 个账号里打开 {1} 条链接' -f $opened, $urls.Count) }
-    if ($urls.Count -gt 0 -and $targets.Count -eq 0) { $msg += '没勾选账号，链接没发出去' }
-    if ($plain.Count -gt 0) { $msg += '文字已复制到剪贴板，并追加到「共享素材库\提示词记录.txt」' }
-    if ($msg.Count -gt 0) { [System.Windows.Forms.MessageBox]::Show(($msg -join "`r`n"), '互传') | Out-Null }
+    if ($opened -gt 0) { $msg += (T 'msg.send.opened' $opened $urls.Count) }
+    if ($urls.Count -gt 0 -and $targets.Count -eq 0) { $msg += (T 'msg.send.noselect') }
+    if ($plain.Count -gt 0) { $msg += (T 'msg.send.copied' $script:NotesFile) }
+    if ($msg.Count -gt 0) { [System.Windows.Forms.MessageBox]::Show(($msg -join "`r`n"), (T 'msg.send.title')) | Out-Null }
 })
 
 $script:List.add_Resize({
@@ -1161,9 +1441,8 @@ $form.add_KeyDown({
 })
 
 # ------------------------------------------------------------
-# 启动
+# 启动（账号与语言在文件开头已经读过了，这里只补 Chrome 路径）
 # ------------------------------------------------------------
-Load-State
 if (-not $script:ChromePath) {
     $script:ChromePath = Find-Chrome
     if ($script:ChromePath) { Save-State }
@@ -1172,7 +1451,7 @@ if (-not $script:ChromePath) {
 if ($SelfTest) {
     Resize-Layout
     Refresh-Cards
-    Write-Output ('SELFTEST OK accounts=' + $script:Accounts.Count + ' chrome=' + $script:ChromePath)
+    Write-Output ('SELFTEST OK accounts=' + $script:Accounts.Count + ' chrome=' + $script:ChromePath + ' lang=' + $script:Lang + ' font=' + $script:FontName)
     $form.Dispose()
     return
 }

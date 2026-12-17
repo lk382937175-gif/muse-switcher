@@ -57,8 +57,11 @@ if ($chrome) {
 # ---------- 2. 复制文件 ----------
 Write-Host "  [2/3] 安装到：$Target"
 New-Item -ItemType Directory -Force -Path $Target | Out-Null
-Copy-Item -LiteralPath (Join-Path $src 'MuseSwitcher.ps1') -Destination $Target -Force
-Copy-Item -LiteralPath (Join-Path $src '启动Muse切换器.vbs') -Destination $Target -Force
+# app 下的东西整体拷过去（含 lang 语言包），README 改名成说明书
+foreach ($it in @(Get-ChildItem -LiteralPath $src -Force)) {
+    if ($it.Name -eq 'README.md') { continue }
+    Copy-Item -LiteralPath $it.FullName -Destination $Target -Recurse -Force
+}
 if (Test-Path -LiteralPath (Join-Path $src 'README.md')) {
     Copy-Item -LiteralPath (Join-Path $src 'README.md') -Destination (Join-Path $Target '使用说明.md') -Force
 }

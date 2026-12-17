@@ -1,0 +1,75 @@
+{
+  "app.title": "Muse アカウント切替",
+
+  "btn.add": "+ アカウント追加",
+  "btn.batch": "一括追加",
+  "btn.send": "送信",
+  "btn.eye.show": "メール表示",
+  "btn.eye.hide": "メール非表示",
+
+  "head.sub": "アカウントごとに独立ログイン。「開く」で切替",
+  "foot.count": "全 {0} アカウント",
+  "foot.hint": "一度ログインすれば保持されます。もう一度「開く」を押しても新しいウィンドウは増えず、既存のウィンドウが前面に出ます。",
+  "empty.text": "アカウントがありません\r\n右上の「+ アカウント追加」で名前を入れて、一度ログインしてください。",
+
+  "card.open": "開く",
+  "card.switch": "前面へ",
+  "card.never": "未ログイン · 「開く」で一度ログイン",
+  "card.lastused": "最終使用 {0} · 設定保存済み",
+  "card.running": "起動中 · 「開く」でこのウィンドウへ",
+  "mail.none": "メール未入力",
+  "name.auto": "アカウント {0}",
+
+  "menu.relogin": "再ログイン（ログインページを開く）",
+  "menu.rename": "名前を変更",
+  "menu.folder": "プロファイルフォルダを開く",
+  "menu.shared": "共有フォルダを開く",
+  "menu.reset": "このアカウントのログイン情報を消去",
+  "menu.delete": "アカウントを削除",
+
+  "dlg.add.title": "アカウント追加",
+  "dlg.add.tip": "識別用の名前を入れてください。メールは空でも構いません。",
+  "dlg.add.name": "アカウント名",
+  "dlg.add.email": "メール（任意）",
+  "dlg.add.ok": "保存してログイン",
+
+  "dlg.batch.title": "一括追加",
+  "dlg.batch.tip": "1 行に 1 件：名前,メール（メールは省略可）",
+  "dlg.batch.hint": "項目を作るだけで自動ログインはしません。あとで各「開く」からログインしてください。",
+  "dlg.batch.ok": "すべて作成",
+
+  "dlg.set.title": "設定",
+  "dlg.set.chrome": "Chrome の場所",
+  "dlg.set.browse": "参照…",
+  "dlg.set.datadir": "データフォルダ：{0}",
+  "dlg.set.opendir": "データフォルダを開く",
+  "dlg.set.lang": "表示言語",
+  "dlg.set.filter": "chrome.exe|chrome.exe|実行ファイル|*.exe",
+  "dlg.set.ok": "保存",
+
+  "dlg.rename.title": "名前を変更",
+  "dlg.rename.prompt": "新しいアカウント名：",
+
+  "dlg.send.title": "送信 · リンク / プロンプト",
+  "dlg.send.tip": "リンク（1 行 1 件）は選択したアカウントで直接開きます。プレーンテキストはプロンプトとして扱い、クリップボードにコピーして共有フォルダに保存します。",
+  "dlg.send.to": "送信先",
+  "dlg.send.all": "全選択",
+  "dlg.send.none": "全解除",
+  "dlg.send.folder": "共有フォルダ",
+  "dlg.send.ok": "送信",
+
+  "common.cancel": "キャンセル",
+
+  "msg.busy": "このアカウントのウィンドウが開いています。先に Chrome で閉じてください。",
+  "msg.reset.title": "ログイン情報を消去",
+  "msg.reset.body": "このアカウントの保存済みログイン状態と閲覧データを削除します。再度ログインが必要になります。続けますか？",
+  "msg.del.title": "アカウントを削除",
+  "msg.del.body": "「{0}」を削除しますか？プロファイルデータも一緒に削除されます。",
+  "msg.nochrome": "Chrome が見つかりません。設定で chrome.exe を指定してください。",
+  "msg.openfail": "開けませんでした：{0}",
+
+  "msg.send.title": "送信",
+  "msg.send.opened": "{0} アカウントで {1} 件のリンクを開きました",
+  "msg.send.noselect": "アカウントが選択されていないため、リンクは送信されませんでした。",
+  "msg.send.copied": "テキストをクリップボードにコピーし、共有フォルダの {0} に追記しました"
+}

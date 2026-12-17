@@ -1,0 +1,75 @@
+{
+  "app.title": "Muse Account Switcher",
+
+  "btn.add": "+ Add account",
+  "btn.batch": "Batch add",
+  "btn.send": "Send",
+  "btn.eye.show": "Show emails",
+  "btn.eye.hide": "Hide emails",
+
+  "head.sub": "Separate login per account · click Open to switch",
+  "foot.count": "{0} account(s)",
+  "foot.hint": "Sign in once and it sticks. Clicking Open again just brings that window to the front.",
+  "empty.text": "No accounts yet\r\nClick “+ Add account”, give it a name, then sign in once.",
+
+  "card.open": "Open",
+  "card.switch": "Switch to",
+  "card.never": "Not signed in · click Open once",
+  "card.lastused": "Last used {0} · profile saved",
+  "card.running": "Running · click Open to focus it",
+  "mail.none": "No email",
+  "name.auto": "Account {0}",
+
+  "menu.relogin": "Sign in again (open login page)",
+  "menu.rename": "Rename",
+  "menu.folder": "Open profile folder",
+  "menu.shared": "Open shared folder",
+  "menu.reset": "Clear this account's login data",
+  "menu.delete": "Delete account",
+
+  "dlg.add.title": "Add account",
+  "dlg.add.tip": "A name is enough to tell accounts apart. Email is optional.",
+  "dlg.add.name": "Account name",
+  "dlg.add.email": "Email (optional)",
+  "dlg.add.ok": "Save & sign in",
+
+  "dlg.batch.title": "Batch add",
+  "dlg.batch.tip": "One account per line: name,email  (email optional)",
+  "dlg.batch.hint": "Only creates entries — no auto sign-in. Click Open on each one later.",
+  "dlg.batch.ok": "Create all",
+
+  "dlg.set.title": "Settings",
+  "dlg.set.chrome": "Chrome path",
+  "dlg.set.browse": "Browse…",
+  "dlg.set.datadir": "Data folder: {0}",
+  "dlg.set.opendir": "Open data folder",
+  "dlg.set.lang": "Language",
+  "dlg.set.filter": "chrome.exe|chrome.exe|Executable|*.exe",
+  "dlg.set.ok": "Save",
+
+  "dlg.rename.title": "Rename",
+  "dlg.rename.prompt": "New account name:",
+
+  "dlg.send.title": "Send · links / prompts",
+  "dlg.send.tip": "Links (one per line) open directly in the checked accounts. Plain text is treated as a prompt: copied to the clipboard and saved to the shared folder.",
+  "dlg.send.to": "Send to",
+  "dlg.send.all": "All",
+  "dlg.send.none": "None",
+  "dlg.send.folder": "Shared folder",
+  "dlg.send.ok": "Send",
+
+  "common.cancel": "Cancel",
+
+  "msg.busy": "This account's window is still open. Close it in Chrome first.",
+  "msg.reset.title": "Clear login data",
+  "msg.reset.body": "This removes the saved login and browsing data of this account. You will have to sign in again. Continue?",
+  "msg.del.title": "Delete account",
+  "msg.del.body": "Delete “{0}”? Its profile data will be removed too.",
+  "msg.nochrome": "Chrome was not found. Please pick chrome.exe in Settings.",
+  "msg.openfail": "Failed to open: {0}",
+
+  "msg.send.title": "Send",
+  "msg.send.opened": "Opened {1} link(s) in {0} account(s)",
+  "msg.send.noselect": "No account was checked, so the links were not sent.",
+  "msg.send.copied": "Text copied to the clipboard and appended to {0}"
+}

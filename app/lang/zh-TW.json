@@ -1,0 +1,75 @@
+{
+  "app.title": "Muse 帳號切換器",
+
+  "btn.add": "+ 新增帳號",
+  "btn.batch": "批次新增",
+  "btn.send": "互傳",
+  "btn.eye.show": "顯示信箱",
+  "btn.eye.hide": "隱藏信箱",
+
+  "head.sub": "每個帳號獨立登入，點「開啟」切換",
+  "foot.count": "共 {0} 個帳號",
+  "foot.hint": "登入一次就會記住；再點「開啟」不會重複開窗，直接切到已開的那個",
+  "empty.text": "還沒有帳號\r\n點右上角「+ 新增帳號」，填個名字，登入一次就記住了",
+
+  "card.open": "開啟",
+  "card.switch": "切過去",
+  "card.never": "還沒登入 · 點「開啟」登入一次就好",
+  "card.lastused": "上次使用 {0} · 設定已儲存",
+  "card.running": "執行中 · 再點「開啟」會切到這個視窗",
+  "mail.none": "未填寫信箱",
+  "name.auto": "帳號 {0}",
+
+  "menu.relogin": "重新登入（開啟登入頁）",
+  "menu.rename": "重新命名",
+  "menu.folder": "開啟設定資料夾",
+  "menu.shared": "開啟共享素材庫",
+  "menu.reset": "清除此帳號登入資料",
+  "menu.delete": "刪除帳號",
+
+  "dlg.add.title": "新增帳號",
+  "dlg.add.tip": "填個名字方便區分，信箱可留空。",
+  "dlg.add.name": "帳號名稱",
+  "dlg.add.email": "信箱（可留空）",
+  "dlg.add.ok": "儲存並登入",
+
+  "dlg.batch.title": "批次新增",
+  "dlg.batch.tip": "每行一個帳號，格式：名稱,信箱（信箱可省略）",
+  "dlg.batch.hint": "只建立帳號項目，不會自動登入；之後逐一「開啟」登入。",
+  "dlg.batch.ok": "全部建立",
+
+  "dlg.set.title": "設定",
+  "dlg.set.chrome": "Chrome 位置",
+  "dlg.set.browse": "瀏覽…",
+  "dlg.set.datadir": "資料目錄：{0}",
+  "dlg.set.opendir": "開啟資料目錄",
+  "dlg.set.lang": "介面語言",
+  "dlg.set.filter": "chrome.exe|chrome.exe|可執行檔|*.exe",
+  "dlg.set.ok": "儲存",
+
+  "dlg.rename.title": "重新命名",
+  "dlg.rename.prompt": "新的帳號名稱：",
+
+  "dlg.send.title": "互傳 · 連結 / 提示詞",
+  "dlg.send.tip": "貼上連結（一行一個）會直接在選取帳號裡開啟；純文字按提示詞處理，複製到剪貼簿並存進素材庫。",
+  "dlg.send.to": "發給哪些帳號",
+  "dlg.send.all": "全選",
+  "dlg.send.none": "全不選",
+  "dlg.send.folder": "共享素材庫",
+  "dlg.send.ok": "送出",
+
+  "common.cancel": "取消",
+
+  "msg.busy": "這個帳號的視窗還開著，請先在 Chrome 裡關掉再操作。",
+  "msg.reset.title": "清除登入資料",
+  "msg.reset.body": "會刪掉這個帳號儲存的登入狀態和瀏覽資料，之後需要重新登入。要繼續嗎？",
+  "msg.del.title": "刪除帳號",
+  "msg.del.body": "確定刪除帳號「{0}」？設定資料會一起刪除。",
+  "msg.nochrome": "找不到 Chrome，請在設定裡手動指定 chrome.exe 的位置。",
+  "msg.openfail": "開啟失敗：{0}",
+
+  "msg.send.title": "互傳",
+  "msg.send.opened": "已在 {0} 個帳號裡開啟 {1} 條連結",
+  "msg.send.noselect": "沒有勾選帳號，連結沒有送出",
+  "msg.send.copied": "文字已複製到剪貼簿，並附加到共享素材庫的 {0}"
+}
